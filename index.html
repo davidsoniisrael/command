@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Command · Elom &amp; David</title>
+<meta name="robots" content="noindex"><meta name="x" content="A live shared command centre for an executive and his executive assistant. The principal approves decisions, sends requests, ticks off reminders and reads the daily bulletin; the assistant manages requests, tasks, decisions, reminders, travel and the bulletin, and everything syncs between them. Minimal graphite app with a sidebar, hairline borders and a periwinkle accent.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=Newsreader:ital,opsz,wght@1,6..72,400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, exact, trustworthy; the private office of one investment officer
+   IDEA: a shared operating system for a principal and his EA
+   PICTURE: the working app: sidebar, focused pane, decision queue, live agenda
+   COLOUR and TYPE: graphite or paper, hairlines, one periwinkle accent; Inter Tight, Newsreader italic greeting
+   LAYOUT: top bar, sidebar + pane on desktop, bottom tabs on phone */
+:root{color-scheme:light dark;--bg:light-dark(#f6f6f4,#0b0b0d);--pane:light-dark(#fff,#121215);--hov:light-dark(#f0f0ee,#1a1a1f);--line:light-dark(#e6e6e3,#232329);--ink:light-dark(#111114,#ececef);--mute:light-dark(#6c6c74,#8a8a95);--acc:light-dark(#3b4bd8,#8b98ff);--accs:light-dark(#eef0ff,#1b1e3a);--ok:light-dark(#227a52,#5cc796);--bad:light-dark(#b42318,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15.5px/1.55 "Inter Tight",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 1}
+button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:20;height:56px;display:flex;align-items:center;gap:14px;padding:0 max(2.5vw,14px);background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.mark{display:flex;align-items:center;gap:9px;font-weight:600;white-space:nowrap}
+.mark i{width:18px;height:18px;border-radius:5px;background:var(--ink);display:grid;place-items:center}
+.mark i::after{content:"";width:6px;height:6px;border-radius:2px;background:var(--bg)}
+.tz{display:flex;gap:14px;font-size:13px;color:var(--mute);margin-left:auto}
+.tz b{color:var(--ink);font-weight:500}
+.seg{display:flex;border:1px solid var(--line);border-radius:9px;padding:3px;background:var(--pane)}
+.seg button{padding:6px 11px;border-radius:6px;font-size:13.5px;font-weight:500;color:var(--mute);min-height:34px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--hov);color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.me{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:12.5px;font-weight:600;flex:none;background:var(--pane)}
+@media(max-width:860px){.tz{display:none}.seg{margin-left:auto}}
+</style>
+<header class="top">
+  <span class="mark"><i></i>Command</span>
+  <span class="tz" id="tz"></span>
+  <div class="seg" id="seg" role="group" aria-label="View" hidden>
+    <button data-role="ea" aria-pressed="true">David</button>
+    <button data-role="principal" aria-pressed="false">Elom (preview)</button>
+  </div>
+  <button class="me" id="me" data-act="signout" title="Sign out">·</button>
+</header>
+
+<style>
+.shell{display:grid;grid-template-columns:224px minmax(0,1fr);min-height:calc(100vh - 56px)}
+.side{border-right:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;gap:2px;position:sticky;top:56px;height:calc(100vh - 56px)}
+.nv{display:flex;align-items:center;gap:11px;padding:8px 10px;border-radius:8px;color:var(--mute);font-weight:500;width:100%;text-align:left;min-height:38px}
+.nv svg{width:17px;height:17px;flex:none}
+.nv:hover,.nv[aria-current=page]{background:var(--hov);color:var(--ink)}
+.nv .n{margin-left:auto;font-size:12.5px;color:var(--mute)}
+.nv[aria-current=page] .n{color:var(--acc)}
+.foot-note{margin-top:auto;padding:12px 10px 0;border-top:1px solid var(--line);font-size:12.5px;color:var(--mute);line-height:1.45}
+.tabs{display:none}
+@media(max-width:760px){
+  .shell{grid-template-columns:minmax(0,1fr)}.side{display:none}
+  .tabs{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;position:fixed;left:0;right:0;bottom:0;z-index:20;background:color-mix(in srgb,var(--pane) 92%,transparent);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px 2px calc(6px + env(safe-area-inset-bottom))}
+  .tabs .nv{flex-direction:column;gap:2px;font-size:11.5px;padding:6px 0;justify-content:center;min-height:52px;text-align:center;position:relative}
+  .tabs .nv[aria-current=page]{background:none;color:var(--ink)}
+  .tabs .nv .n{position:absolute;top:2px;left:calc(50% + 7px);margin:0;font-size:10.5px;min-width:16px;height:16px;border-radius:8px;background:var(--acc);color:#fff;display:grid;place-items:center;padding:0 4px}
+  .tabs .nv .n:empty{display:none}
+}
+.main{padding:clamp(20px,3.5vw,42px) clamp(16px,4vw,52px) 70px;max-width:920px;width:100%}
+@media(max-width:760px){.main{padding-bottom:110px}}
+.greet{font:italic 400 20px Newsreader,Georgia,serif;color:var(--mute);margin:0 0 2px}
+h1{font-size:clamp(28px,4.2vw,38px);line-height:1.08;font-weight:600;letter-spacing:-.025em;margin:0}
+.lede{color:var(--mute);margin:6px 0 22px;max-width:62ch}
+.sec{font-size:13px;color:var(--mute);font-weight:500;margin:26px 0 8px;display:flex;justify-content:space-between;gap:10px}
+.list{border:1px solid var(--line);border-radius:12px;background:var(--pane);overflow:hidden}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;padding:13px 16px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.ti{font-weight:500}
+.meta{font-size:13.5px;color:var(--mute)}
+.body{font-size:14.5px;margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere}
+.chip{font-size:12.5px;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:1px 7px;margin-left:8px;white-space:nowrap;font-weight:500;display:inline-block}
+.chip.a{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 35%,transparent)}
+.chip.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 35%,transparent)}
+.chip.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 35%,transparent)}
+.ra{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.b{border:1px solid var(--line);border-radius:8px;padding:7px 12px;font-size:14px;font-weight:500;min-height:38px;background:var(--pane);white-space:nowrap}
+.b:hover{background:var(--hov)}
+.b.p{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.b.x{color:var(--bad)}
+.empty{padding:26px 16px;text-align:center;color:var(--mute)}
+@media(max-width:560px){.row{grid-template-columns:minmax(0,1fr)}.ra{justify-content:flex-start}}
+</style>
+
+<style>
+.form{border:1px solid var(--line);border-radius:12px;background:var(--pane);padding:16px;display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.form .full{grid-column:1/-1}
+@media(max-width:560px){.form{grid-template-columns:minmax(0,1fr)}}
+.form label{display:grid;gap:5px;font-size:13px;color:var(--mute);font-weight:500}
+.form input,.form textarea,.form select{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:9px 11px;font-size:16px;min-height:44px;width:100%;color:var(--ink)}
+.form textarea{min-height:110px;resize:vertical;line-height:1.5}
+.form .acts{grid-column:1/-1;display:flex;justify-content:flex-end;gap:8px}
+details.add{margin-bottom:6px}
+details.add>summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:8px;padding:8px 14px;font-weight:500;background:var(--pane);min-height:40px;margin-bottom:10px}
+details.add>summary::-webkit-details-marker{display:none}
+.ask{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--pane);border-radius:11px;padding:0 6px 0 14px;margin-bottom:22px}
+.ask:focus-within{border-color:var(--acc);box-shadow:0 0 0 3px var(--accs)}
+.ask input{flex:1;border:0;background:none;outline:0;min-height:48px;font-size:16px}
+.next{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 18px;align-items:end;padding:18px;border:1px solid var(--line);border-radius:12px;background:var(--pane)}
+.next .big{font-size:21px;font-weight:600;letter-spacing:-.015em}
+.next .in{font-size:26px;font-weight:600;text-align:right;white-space:nowrap}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+@media(max-width:560px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat{border:1px solid var(--line);border-radius:12px;background:var(--pane);padding:12px 14px;text-align:left}
+.stat b{display:block;font-size:26px;font-weight:600;letter-spacing:-.02em}
+.stat span{font-size:13px;color:var(--mute)}
+.q{border:1px solid var(--line);border-radius:14px;background:var(--pane);padding:22px;box-shadow:0 18px 40px -28px light-dark(rgba(0,0,0,.25),#000)}
+.q h2{font-size:23px;line-height:1.2;letter-spacing:-.02em;font-weight:600;margin:6px 0 8px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:14px 0 18px}
+.facts div{background:var(--pane);padding:10px 12px}
+.facts span{display:block;font-size:12.5px;color:var(--mute)}
+.checks{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ck{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:13px;min-height:32px}
+.ck.on{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 40%,transparent)}
+.ck.on::before{content:"✓"}
+.notice{border:1px solid var(--line);background:var(--accs);border-radius:10px;padding:10px 14px;font-size:14px;margin-bottom:16px}
+.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,16px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14.5px;font-weight:500;transition:.22s;z-index:30;max-width:calc(100% - 28px)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+@media(max-width:760px){.toast{bottom:92px}}
+</style>
+
+<div class="shell">
+  <nav class="side" id="side" aria-label="Sections"></nav>
+  <main class="main" id="main"><p class="meta">Loading your command centre…</p></main>
+</div>
+<nav class="tabs" id="tabs" aria-label="Sections"></nav>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,collection,query,orderBy,limit,onSnapshot,addDoc,updateDoc,deleteDoc,doc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const localNow=()=>{const d=new Date();return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`};
+const today=()=>localNow().slice(0,10);
+const iso=()=>new Date().toISOString();
+const fmtDay=s=>{if(!s)return'';const d=new Date(s.slice(0,10)+'T12:00');return d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})};
+const fmtWhen=s=>{if(!s||s==='9999')return'No date';const t=s.length>10?s.slice(11,16):'';const dd=s.slice(0,10);const lbl=dd===today()?'Today':fmtDay(dd);return t?`${lbl}, ${t}`:lbl};
+const ago=s=>{if(!s)return'';const m=Math.round((Date.now()-new Date(s))/60000);if(m<1)return'just now';if(m<60)return m+' min ago';const h=Math.round(m/60);if(h<24)return h+' h ago';return new Date(s).toLocaleDateString('en-GB',{day:'numeric',month:'short'})};
+
+const I={
+ today:'<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+ decide:'<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.3 2.4 2.4 4.8-5"/>',
+ tasks:'<path d="M4 5.5h16v10H9l-5 4z"/>',
+ remind:'<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5h4"/>',
+ travel:'<path d="M3 13.5 21 6l-4.5 13-4-5.5z"/><path d="M12.5 13.5 21 6"/>',
+ brief:'<path d="M6 3.5h9l3 3v14H6z"/><path d="M9 10h6M9 13.5h6M9 17h4"/>'
+};
+const ic=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
+
+const firebaseConfig={apiKey:"AIzaSyAwrWnn6axhld48WVI52A6_0Rf7Zi2oSjc",authDomain:"command-centre-df7aa.firebaseapp.com",projectId:"command-centre-df7aa",storageBucket:"command-centre-df7aa.firebasestorage.app",messagingSenderId:"332536947923",appId:"1:332536947923:web:7496e7b2174cbfb725e026"};
+/* Who is who. Emails must match the Google accounts used to sign in. */
+const EA_EMAILS=["davidsoniisrael@gmail.com"];
+const PRINCIPAL_EMAILS=["elomlassey@gmail.com"];
+const fbApp=initializeApp(firebaseConfig);const auth=getAuth(fbApp);const fdb=getFirestore(fbApp);
+const S={role:'ea',owner:false,user:null,denied:false,sec:{ea:'today',principal:'today'},db:null,canWrite:true,ready:false,stale:false,
+  d:{decisions:[],tasks:[],reminders:[],trips:[],bulletins:[],activity:[]},armed:null};
+const NAME={ea:'David',principal:'Elom'};
+
+const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),3200)};
+
+/* ---------- data ---------- */
+async function write(fn,ok){
+  if(!S.db){toast('Not connected. Open this page signed in to Claude.');return false}
+  try{await fn();if(ok)toast(ok);return true}
+  catch(e){
+    if(e&&e.code==='permission-denied'){toast('This account is not allowed to make changes.')}
+    else if(e&&e.code==='resource-exhausted'){toast('Daily free limit reached. Try again tomorrow.')}
+    else toast('That did not save. Try again in a moment.');
+    render();return false}
+}
+const col=n=>collection(fdb,n);
+const act=t=>addDoc(col('activity'),{at:iso(),who:S.role,text:t}).catch(()=>{});
+const add=(n,o,log,ok)=>write(async()=>{await addDoc(col(n),{...o,by:S.role,createdAt:iso(),updatedAt:iso()});if(log)act(log)},ok);
+const upd=(n,id,o,log,ok)=>write(async()=>{await updateDoc(doc(fdb,n,id),{...o,updatedAt:iso(),updatedBy:S.role});if(log)act(log)},ok);
+const del=(n,id,log,ok)=>write(async()=>{await deleteDoc(doc(fdb,n,id));if(log)act(log)},ok);
+
+function subscribe(){
+  const Q=(n,f,d,l)=>query(col(n),orderBy(f,d),limit(l));
+  const q={decisions:Q('decisions','createdAt','desc',200),tasks:Q('tasks','createdAt','desc',300),reminders:Q('reminders','due','asc',300),
+    trips:Q('trips','depart','asc',100),bulletins:Q('bulletins','date','desc',60),activity:Q('activity','at','desc',25)};
+  let pending=new Set(Object.keys(q));
+  const timer=setTimeout(()=>{if(pending.size){S.stale=true;render()}},10000);
+  for(const k in q){
+    onSnapshot(q[k],{includeMetadataChanges:true},snap=>{
+      S.d[k]=snap.docs.map(d=>({id:d.id,...d.data()}));
+      if(!snap.metadata.fromCache){pending.delete(k);if(!pending.size){clearTimeout(timer);S.stale=false}}
+      S.ready=true;render();
+    },e=>{pending.delete(k);if(e&&e.code==='permission-denied')S.denied=true;S.ready=true;render()});
+  }
+}
+
+/* ---------- derived ---------- */
+const openD=()=>S.d.decisions.filter(x=>x.status==='open');
+const openT=()=>S.d.tasks.filter(x=>x.status!=='done');
+const fromBoss=()=>openT().filter(x=>x.from==='principal');
+const openR=()=>S.d.reminders.filter(x=>x.status!=='done');
+const dueR=()=>openR().filter(x=>x.due&&x.due!=='9999'&&x.due.slice(0,10)<=today());
+const upTrips=()=>S.d.trips.filter(x=>(x.ret||x.depart||'')>=today());
+
+const NAV={
+ principal:[['today','Today','today'],['decide','Decisions','decide',()=>openD().length],['tasks','Requests','tasks',()=>fromBoss().length],['remind','Reminders','remind',()=>dueR().length],['travel','Travel','travel'],['brief','Bulletin','brief']],
+ ea:[['today','Today','today'],['tasks','Tasks','tasks',()=>fromBoss().length],['decide','Decisions','decide',()=>openD().length],['remind','Reminders','remind'],['travel','Travel','travel'],['brief','Bulletin','brief']]
+};
+
+/* ---------- views ---------- */
+const head=(t,l)=>{const h=new Date().getHours();return `<p class="greet">${h<12?'Good morning':h<17?'Good afternoon':'Good evening'}, ${NAME[S.role]}</p><h1>${t}</h1><p class="lede">${l}</p>${S.stale?'<p class="notice">Can’t reach the latest data yet. What you see may be out of date.</p>':''}`};
+const list=(rows,e)=>`<div class="list">${rows.length?rows.join(''):`<div class="empty">${e}</div>`}</div>`;
+const row=(ti,meta,acts,body)=>`<div class="row"><div><div class="ti">${ti}</div>${meta?`<div class="meta">${meta}</div>`:''}${body?`<div class="body">${esc(body)}</div>`:''}</div><div class="ra">${acts||''}</div></div>`;
+const btn=(label,attrs,cls='')=>`<button class="b ${cls}" ${attrs}>${label}</button>`;
+const delBtn=(n,id)=>S.armed===n+':'+id?btn('Confirm delete',`data-act="del" data-col="${n}" data-id="${esc(id)}"`,'x'):btn('Delete',`data-act="arm" data-col="${n}" data-id="${esc(id)}"`);
+const addBox=(label,inner,open)=>`<details class="add"${open?' open':''}><summary>+ ${label}</summary>${inner}</details>`;
+
+const V={
+ today(){
+  const nm=localNow();
+  const timed=[...openR().filter(r=>r.due&&r.due.length>10&&r.due.slice(0,10)===today()).map(r=>({t:r.due,ti:r.title,n:r.note||'Reminder'})),
+    ...S.d.trips.filter(t=>t.depart===today()).map(t=>({t:t.depart+'T'+(t.departTime||'23:59'),ti:'Travel to '+t.dest,n:t.flight||''}))].sort((a,b)=>a.t<b.t?-1:1);
+  const nx=timed.find(x=>x.t>=nm);
+  const lb=S.d.bulletins[0];
+  const trip=upTrips()[0];
+  const boss=S.role==='principal';
+  const stats=boss
+   ?[['decide',openD().length,'decisions for you'],['remind',dueR().length,'reminders due'],['tasks',fromBoss().length,'requests with David'],['travel',upTrips().length,'upcoming trips']]
+   :[['tasks',fromBoss().length,'open requests'],['decide',openD().length,'awaiting Elom'],['remind',dueR().length,'reminders due'],['travel',upTrips().length,'upcoming trips']];
+  let nextHtml='';
+  if(nx){const m=Math.max(0,Math.round((new Date(nx.t)-new Date())/60000));nextHtml=`<div class="next"><div><div class="meta">Up next · ${esc(nx.t.slice(11,16))}</div><div class="big">${esc(nx.ti)}</div><div class="meta">${esc(nx.n)}</div></div><div class="in"><span class="meta" style="display:block;font-size:13px;font-weight:400">in</span>${m>=60?Math.floor(m/60)+'h ':''}${m%60}m</div></div>`}
+  return head('Today',boss?'Everything that needs you, in one place. David handles the rest.':'Your day running Elom’s office, at a glance.')+nextHtml+
+   `<div class="stats">${stats.map(([k,n,l])=>`<button class="stat" data-sec="${k}"><b>${n}</b><span>${l}</span></button>`).join('')}</div>`+
+   `<div class="sec"><span>Due today</span></div>`+list(dueR().slice(0,6).map(r=>row(esc(r.title)+(r.by==='ea'&&boss?'<span class="chip a">From David</span>':''),esc(fmtWhen(r.due)),boss?btn('Done',`data-act="rdone" data-id="${esc(r.id)}"`,'p'):'')),'Nothing due today.')+
+   (trip?`<div class="sec"><span>Next trip</span></div>`+list([row(esc(trip.dest),esc(fmtDay(trip.depart))+(trip.ret?' → '+esc(fmtDay(trip.ret)):''),'',trip.notes||'')],''):'')+
+   (lb?`<div class="sec"><span>Latest bulletin · ${esc(fmtDay(lb.date))}</span><button class="b" data-sec="brief" style="min-height:30px;padding:3px 10px">Read</button></div>`+list([row(esc(lb.headline||'Daily bulletin'),'West Africa Energy & Infrastructure Bulletin')],''):'')+
+   `<div class="sec"><span>Recent activity</span></div>`+list(S.d.activity.slice(0,8).map(a=>row(esc(NAME[a.who]||'Someone')+' · '+esc(a.text),esc(ago(a.at)))),'No activity yet.');
+ },
+ decide(){
+  const boss=S.role==='principal',o=openD(),done=S.d.decisions.filter(x=>x.status!=='open').slice(0,15);
+  const lab={approved:'<span class="chip ok">Approved</span>',declined:'<span class="chip bad">Declined</span>',discuss:'<span class="chip a">To discuss</span>',open:'<span class="chip">Awaiting Elom</span>'};
+  if(boss){
+   const d=o[0];
+   return head('Decisions','Prepared by David. One at a time, with what you need to decide.')+
+    (d?`<div class="q"><div class="meta">${o.length} awaiting you${d.deadline?' · needed by '+esc(fmtDay(d.deadline)):''}</div><h2>${esc(d.title)}</h2>${d.context?`<div class="body" style="color:var(--mute)">${esc(d.context)}</div>`:''}
+    ${(d.rec||d.cost)?`<div class="facts">${d.rec?`<div><span>David recommends</span><b>${esc(d.rec)}</b></div>`:''}${d.cost?`<div><span>Cost / impact</span><b>${esc(d.cost)}</b></div>`:''}${d.deadline?`<div><span>Needed by</span><b>${esc(fmtDay(d.deadline))}</b></div>`:''}</div>`:'<div style="height:14px"></div>'}
+    <div class="ra" style="justify-content:flex-start">${btn('Approve',`data-act="dec" data-v="approved" data-id="${esc(d.id)}"`,'p')}${btn('Decline',`data-act="dec" data-v="declined" data-id="${esc(d.id)}"`)}${btn('Discuss with David',`data-act="dec" data-v="discuss" data-id="${esc(d.id)}"`)}</div></div>`
+    :`<div class="q" style="text-align:center"><h2>You’re clear.</h2><p class="meta" style="margin:0">Nothing is waiting for your decision.</p></div>`)+
+    `<div class="sec"><span>Decided</span></div>`+list(done.map(x=>row(esc(x.title),lab[x.status]+' '+esc(ago(x.updatedAt)))),'No decisions yet.');
+  }
+  return head('Decisions','Queue anything that needs Elom’s yes or no. He sees one at a time, with your recommendation.')+
+   addBox('New decision for Elom',`<form class="form" data-form="decision">
+    <label class="full">What needs deciding<input name="title" required maxlength="160" placeholder="e.g. Approve hotel for the Accra trip"></label>
+    <label class="full">Context<textarea name="context" maxlength="1500" placeholder="Options, what you checked, anything he should know"></textarea></label>
+    <label>Your recommendation<input name="rec" maxlength="120" placeholder="e.g. Kempinski, closer to the meeting"></label>
+    <label>Cost / impact<input name="cost" maxlength="80" placeholder="e.g. $210/night"></label>
+    <label>Needed by<input type="date" name="deadline"></label>
+    <div class="acts"><button class="b p">Send to Elom</button></div></form>`)+
+   `<div class="sec"><span>Awaiting Elom</span><span>${o.length}</span></div>`+list(o.map(x=>row(esc(x.title),(x.deadline?'Needed by '+esc(fmtDay(x.deadline))+' · ':'')+'added '+esc(ago(x.createdAt)),delBtn('decisions',x.id))),'Nothing queued for Elom.')+
+   `<div class="sec"><span>Decided</span></div>`+list(done.map(x=>row(esc(x.title),lab[x.status]+' '+esc(ago(x.updatedAt)),delBtn('decisions',x.id))),'No decisions made yet.');
+ },
+ tasks(){
+  const boss=S.role==='principal';
+  const st={new:'<span class="chip">Sent</span>',doing:'<span class="chip a">In progress</span>',done:'<span class="chip ok">Done</span>'};
+  if(boss){
+   const mine=S.d.tasks.filter(x=>x.from==='principal').slice(0,40);
+   return head('Requests','Ask David for anything. You’ll see when he’s on it and when it’s done.')+
+    `<form class="ask" data-form="ask"><input name="title" required maxlength="200" autocomplete="off" aria-label="Request for David" placeholder="Ask David… e.g. Book a car for Thursday 7am"><button class="b p">Send</button></form>`+
+    list(mine.map(x=>row(esc(x.title),'Sent '+esc(ago(x.createdAt))+' · '+(st[x.status]||''))),'No requests yet. Type one above.');
+  }
+  const req=S.d.tasks.filter(x=>x.from==='principal'&&x.status!=='done');
+  const own=S.d.tasks.filter(x=>x.from==='ea'&&x.status!=='done');
+  const done=S.d.tasks.filter(x=>x.status==='done').slice(0,15);
+  const acts=x=>(x.status==='new'?btn('Start',`data-act="task" data-v="doing" data-id="${esc(x.id)}"`):'')+btn('Done',`data-act="task" data-v="done" data-id="${esc(x.id)}"`,'p');
+  return head('Tasks','Elom’s requests land here the moment he sends them. Add your own tasks too.')+
+   `<div class="sec"><span>From Elom</span><span>${req.length}</span></div>`+list(req.map(x=>row(esc(x.title),'Sent '+esc(ago(x.createdAt))+' · '+(st[x.status]||''),acts(x))),'No open requests from Elom.')+
+   `<div class="sec"><span>My tasks</span><span>${own.length}</span></div>`+
+   `<form class="ask" data-form="own" style="margin-bottom:10px"><input name="title" required maxlength="200" autocomplete="off" aria-label="New task" placeholder="Add a task… e.g. Confirm Accra hotel"><input name="due" type="date" aria-label="Due date" style="border:0;background:none;max-width:150px;font-size:14px"><button class="b p">Add</button></form>`+
+   list(own.map(x=>row(esc(x.title),(x.due?'Due '+esc(fmtDay(x.due))+' · ':'')+(st[x.status]||''),acts(x)+delBtn('tasks',x.id))),'No tasks of your own.')+
+   `<div class="sec"><span>Done</span></div>`+list(done.map(x=>row(esc(x.title),(x.from==='principal'?'From Elom · ':'')+'done '+esc(ago(x.updatedAt)),delBtn('tasks',x.id))),'Nothing completed yet.');
+ },
+ remind(){
+  const boss=S.role==='principal';
+  const r=openR();
+  const form=`<form class="form" data-form="reminder">
+    <label class="full">Reminder<input name="title" required maxlength="160" placeholder="${boss?'e.g. Call the Accra team':'e.g. Passport is in the travel pouch'}"></label>
+    <label>Date<input type="date" name="date" value="${today()}"></label>
+    <label>Time (optional)<input type="time" name="time"></label>
+    <label class="full">Note<input name="note" maxlength="200" placeholder="Optional detail"></label>
+    <div class="acts"><button class="b p">${boss?'Add reminder':'Add for Elom'}</button></div></form>`;
+  return head('Reminders',boss?'The things that matter, set by you or by David.':'Set reminders that appear on Elom’s side right away.')+
+   addBox(boss?'New reminder':'New reminder for Elom',form)+
+   list(r.map(x=>row(esc(x.title)+(x.by==='ea'?'<span class="chip a">From David</span>':'<span class="chip">From Elom</span>'),esc(fmtWhen(x.due))+(x.note?' · '+esc(x.note):''),
+     btn('Done',`data-act="rdone" data-id="${esc(x.id)}"`,'p')+btn('+1 hour',`data-act="rsnooze" data-id="${esc(x.id)}"`)+(boss?'':delBtn('reminders',x.id)))),'No reminders.');
+ },
+ travel(){
+  const boss=S.role==='principal';
+  const CK=[['visa','Visa'],['flights','Flights'],['hotel','Hotel'],['transport','Ground transport'],['data','Mobile data'],['itinerary','Itinerary sent']];
+  const card=t=>`<div class="row"><div><div class="ti">${esc(t.dest)}</div><div class="meta">${esc(fmtDay(t.depart))}${t.departTime?' '+esc(t.departTime):''}${t.ret?' → '+esc(fmtDay(t.ret)):''}</div>
+    ${t.flight?`<div class="body"><b>Flight:</b> ${esc(t.flight)}</div>`:''}${t.hotel?`<div class="body"><b>Hotel:</b> ${esc(t.hotel)}</div>`:''}${t.notes?`<div class="body">${esc(t.notes)}</div>`:''}
+    <div class="checks">${CK.map(([k,l])=>boss?`<span class="ck${t.ck&&t.ck[k]?' on':''}">${l}</span>`:`<button class="ck${t.ck&&t.ck[k]?' on':''}" data-act="ck" data-k="${k}" data-id="${esc(t.id)}">${l}</button>`).join('')}</div></div>
+    <div class="ra">${boss?'':delBtn('trips',t.id)}</div></div>`;
+  const past=S.d.trips.filter(x=>(x.ret||x.depart||'')<today()).slice(-10).reverse();
+  return head('Travel',boss?'Every trip, with what David has confirmed.':'Plan each trip and tick off what’s confirmed. Elom sees the checklist.')+
+   (boss?'':addBox('New trip',`<form class="form" data-form="trip">
+    <label>Destination<input name="dest" required maxlength="80" placeholder="e.g. Accra, Ghana"></label>
+    <label>Depart<input type="date" name="depart" required></label>
+    <label>Departure time<input type="time" name="departTime"></label>
+    <label>Return<input type="date" name="ret"></label>
+    <label class="full">Flight<input name="flight" maxlength="160" placeholder="e.g. KP 54 LOS→ACC 07:40, seat 2A"></label>
+    <label class="full">Hotel<input name="hotel" maxlength="160" placeholder="Name, address, confirmation number"></label>
+    <label class="full">Notes<textarea name="notes" maxlength="1200" placeholder="Meetings, contacts, anything he needs"></textarea></label>
+    <div class="acts"><button class="b p">Add trip</button></div></form>`))+
+   `<div class="sec"><span>Upcoming</span></div>`+list(upTrips().map(card),'No upcoming trips.')+
+   (past.length?`<div class="sec"><span>Past</span></div>`+list(past.map(t=>row(esc(t.dest),esc(fmtDay(t.depart))+(t.ret?' → '+esc(fmtDay(t.ret)):''),boss?'':delBtn('trips',t.id))),''):'');
+ },
+ brief(){
+  const boss=S.role==='principal';
+  const all=S.d.bulletins;const cur=all.find(b=>b.id===S.openB)||all[0];
+  return head('Daily bulletin','West Africa Energy & Infrastructure Bulletin'+(boss?', prepared by David.':'. Paste or write today’s edition and publish it to Elom.'))+
+   (boss?'':addBox('Publish a bulletin',`<form class="form" data-form="bulletin">
+    <label>Date<input type="date" name="date" value="${today()}" required></label>
+    <label>Headline<input name="headline" maxlength="140" placeholder="Today’s top story in one line"></label>
+    <label class="full">Bulletin<textarea name="body" required maxlength="60000" style="min-height:220px" placeholder="Paste the full bulletin here"></textarea></label>
+    <div class="acts"><button class="b p">Publish to Elom</button></div></form>`,!all.some(b=>b.date===today())))+
+   (cur?`<div class="sec"><span>${esc(fmtDay(cur.date))}</span>${boss?'':`<span>${delBtn('bulletins',cur.id)}</span>`}</div><div class="list" style="padding:18px"><div class="ti" style="font-size:18px">${esc(cur.headline||'Daily bulletin')}</div><div class="body" style="font-size:15.5px;margin-top:10px">${esc(cur.body)}</div></div>`:list([],'No bulletin yet.'))+
+   (all.length>1?`<div class="sec"><span>Archive</span></div>`+list(all.slice(0,30).map(b=>row(esc(b.headline||'Daily bulletin'),esc(fmtDay(b.date)),btn(b===cur?'Open':'Read',`data-act="openb" data-id="${esc(b.id)}"`))),''):'');
+ }
+};
+
+/* ---------- render ---------- */
+function render(){
+ const r=S.role;
+ document.querySelectorAll('#seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.role===r));
+ $('me').textContent=r==='ea'?'DI':'EL';
+ const z=[['Lagos','Africa/Lagos'],['Accra','Africa/Accra'],['London','Europe/London'],['Washington','America/New_York']];
+ $('tz').innerHTML=z.map(([n,t])=>{let v='';try{v=new Date().toLocaleTimeString('en-GB',{timeZone:t,hour:'2-digit',minute:'2-digit'})}catch(e){}return `<span>${n} <b>${v}</b></span>`}).join('');
+ const cur=S.sec[r];
+ const nav=NAV[r].map(([k,l,i,c])=>{const n=c?c():0;return `<button class="nv" data-sec="${k}" ${k===cur?'aria-current="page"':''}>${ic(i)}<span>${l}</span><span class="n">${n||''}</span></button>`}).join('');
+ $('side').innerHTML=nav+`<div class="foot-note">Shared between Elom and David. Changes sync live. Tap your initials to sign out.${S.owner&&r==='principal'?'<br><b>Preview:</b> actions here are saved as Elom’s.':''}</div>`;
+ $('tabs').innerHTML=nav;
+ if(S.user===null){$('side').innerHTML='';$('tabs').innerHTML='';$('main').innerHTML='<p class="greet">Command</p><h1>Elom &amp; David’s command centre</h1><p class="lede">Sign in with the Google account David added for you.</p><button class="b p" data-act="signin" style="min-height:48px;padding:10px 20px">Sign in with Google</button>';return}
+ if(S.denied){$('side').innerHTML='';$('tabs').innerHTML='';$('main').innerHTML='<h1>Not on the list</h1><p class="lede">'+esc(S.user.email||'This account')+' doesn’t have access. Sign in with the Google account David added, or ask him to add this one.</p><button class="b" data-act="signout">Use another account</button>';return}
+ if(!S.ready){$('main').innerHTML='<p class="meta">Loading your command centre…</p>';return}
+ const same=S.lastView===r+cur;S.lastView=r+cur;
+ const a=document.activeElement,keep=same&&a&&a.form&&a.name?{f:a.form.dataset.form,n:a.name}:null;
+ const opened=same?[...document.querySelectorAll('details.add')].map(d=>d.open):[];
+ const vals={};if(same)document.querySelectorAll('#main form').forEach(f=>{vals[f.dataset.form]=Object.fromEntries(new FormData(f))});
+ $('main').innerHTML=V[cur]();
+ document.querySelectorAll('details.add').forEach((d,i)=>{if(opened[i])d.open=true});
+ document.querySelectorAll('#main form').forEach(f=>{const v=vals[f.dataset.form];if(v)for(const k in v){const el=f.elements[k];if(el&&v[k])el.value=v[k]}});
+ if(keep){const f=document.querySelector(`form[data-form="${keep.f}"]`);f&&f.elements[keep.n]&&f.elements[keep.n].focus()}
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b||b.closest('form')&&b.type!=='button'&&!b.dataset.act)return;
+ if(b.dataset.role){S.role=b.dataset.role;render();scrollTo(0,0);return}
+ if(b.dataset.sec){S.sec[S.role]=b.dataset.sec;S.armed=null;render();scrollTo(0,0);return}
+ const a=b.dataset.act,id=b.dataset.id;if(!a)return;
+ if(a==='signin'){const p=new GoogleAuthProvider();signInWithPopup(auth,p).catch(err=>{if(err&&(err.code==='auth/popup-blocked'||err.code==='auth/operation-not-supported-in-this-environment'))signInWithRedirect(auth,p);else toast('Sign-in did not finish. Try again.')});return}
+ if(a==='signout'){signOut(auth);return}
+ if(a==='arm'){S.armed=b.dataset.col+':'+id;render();setTimeout(()=>{if(S.armed===b.dataset.col+':'+id){S.armed=null;render()}},4000);return}
+ if(a==='del'){S.armed=null;del(b.dataset.col,id,null,'Deleted');return}
+ if(a==='openb'){S.openB=id;render();scrollTo(0,0);return}
+ if(a==='dec'){const d=S.d.decisions.find(x=>x.id===id);if(!d)return;const v=b.dataset.v;
+  upd('decisions',id,{status:v},({approved:'approved',declined:'declined',discuss:'wants to discuss'}[v])+': '+d.title,v==='approved'?'Approved. David will take it from here.':v==='declined'?'Declined. David will handle it.':'Flagged to discuss with David.');
+  if(v==='approved'&&S.db)addDoc(col('tasks'),{title:'Action: '+d.title,from:'ea',status:'new',by:S.role,createdAt:iso(),updatedAt:iso(),note:'Approved by Elom'}).catch(()=>{});return}
+ if(a==='task'){const t=S.d.tasks.find(x=>x.id===id);if(!t)return;upd('tasks',id,{status:b.dataset.v},(b.dataset.v==='done'?'completed: ':'started: ')+t.title,b.dataset.v==='done'?'Marked done':'Marked in progress');return}
+ if(a==='rdone'){const r=S.d.reminders.find(x=>x.id===id);if(!r)return;upd('reminders',id,{status:'done'},'completed reminder: '+r.title,'Done');return}
+ if(a==='rsnooze'){const r=S.d.reminders.find(x=>x.id===id);if(!r)return;const d=new Date(Date.now()+3600000);const due=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;upd('reminders',id,{due},null,'Moved to '+due.slice(11,16));return}
+ if(a==='ck'){const t=S.d.trips.find(x=>x.id===id);if(!t)return;const ck={...(t.ck||{})};ck[b.dataset.k]=!ck[b.dataset.k];upd('trips',id,{ck},null,ck[b.dataset.k]?'Confirmed':'Unticked');return}
+});
+
+document.addEventListener('submit',async e=>{
+ const f=e.target.closest('form[data-form]');if(!f)return;e.preventDefault();
+ const v=Object.fromEntries(new FormData(f));for(const k in v)v[k]=String(v[k]).trim();
+ const kind=f.dataset.form;let ok=false;
+ if(kind==='ask'&&v.title)ok=await add('tasks',{title:v.title,from:'principal',status:'new'},'asked: '+v.title,'Sent to David');
+ if(kind==='own'&&v.title)ok=await add('tasks',{title:v.title,from:'ea',status:'new',due:v.due||null},null,'Task added');
+ if(kind==='decision'&&v.title)ok=await add('decisions',{title:v.title,context:v.context,rec:v.rec,cost:v.cost,deadline:v.deadline||null,status:'open'},'queued a decision: '+v.title,'Sent to Elom');
+ if(kind==='reminder'&&v.title)ok=await add('reminders',{title:v.title,note:v.note,due:v.date?(v.time?v.date+'T'+v.time:v.date):'9999',status:'open'},'added a reminder: '+v.title,S.role==='ea'?'Added to Elom’s reminders':'Reminder added');
+ if(kind==='trip'&&v.dest&&v.depart)ok=await add('trips',{dest:v.dest,depart:v.depart,departTime:v.departTime,ret:v.ret||null,flight:v.flight,hotel:v.hotel,notes:v.notes,ck:{}},'added a trip to '+v.dest,'Trip added');
+ if(kind==='bulletin'&&v.body)ok=await add('bulletins',{date:v.date||today(),headline:v.headline,body:v.body},'published the bulletin for '+fmtDay(v.date||today()),'Bulletin published');
+ if(ok){document.querySelectorAll(`#main form[data-form="${kind}"]`).forEach(x=>{x.reset();const d=x.closest('details');if(d)d.open=false});render()}
+});
+
+/* ---------- start ---------- */
+render();
+let subscribed=false;
+onAuthStateChanged(auth,u=>{
+ S.user=u||null;S.denied=false;
+ if(!u){render();return}
+ const em=(u.email||'').toLowerCase();
+ const isEA=EA_EMAILS.includes(em),isP=PRINCIPAL_EMAILS.map(x=>x.toLowerCase()).includes(em);
+ if(!isEA&&!isP){S.denied=true;render();return}
+ S.owner=isEA;S.role=isEA?'ea':'principal';$('seg').hidden=!isEA;
+ S.db=fdb;render();if(!subscribed){subscribed=true;subscribe()}
+});
+setInterval(()=>{if(!document.activeElement||!document.activeElement.form)render()},60000);
+}
+</script>
+</body>
+</html>
