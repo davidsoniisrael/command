@@ -82,6 +82,12 @@ h1{font-size:clamp(28px,4.2vw,38px);line-height:1.08;font-weight:600;letter-spac
 .chip.a{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 35%,transparent)}
 .chip.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 35%,transparent)}
 .chip.bad{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 35%,transparent)}
+.pri{font-size:12px;font-weight:600;border-radius:6px;padding:1px 8px;margin-left:8px;white-space:nowrap;display:inline-block;border:1px solid var(--line);color:var(--mute);vertical-align:1px;line-height:1.6}
+button.pri{cursor:pointer;min-height:24px}
+.pri.high{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,transparent)}
+.pri.low{opacity:.75}
+.row.is-high{box-shadow:inset 3px 0 0 var(--bad)}
+.inline-sel{border:0;background:none;font-size:14px;color:var(--mute);max-width:90px;min-height:44px}
 .ra{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .b{border:1px solid var(--line);border-radius:8px;padding:7px 12px;font-size:14px;font-weight:500;min-height:38px;background:var(--pane);white-space:nowrap}
 .b:hover{background:var(--hov)}
@@ -156,7 +162,10 @@ const I={
  tasks:'<path d="M4 5.5h16v10H9l-5 4z"/>',
  remind:'<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5h4"/>',
  travel:'<path d="M3 13.5 21 6l-4.5 13-4-5.5z"/><path d="M12.5 13.5 21 6"/>',
- brief:'<path d="M6 3.5h9l3 3v14H6z"/><path d="M9 10h6M9 13.5h6M9 17h4"/>'
+ brief:'<path d="M6 3.5h9l3 3v14H6z"/><path d="M9 10h6M9 13.5h6M9 17h4"/>',
+ flag:'<path d="M5.5 21V4"/><path d="M5.5 4.5h11l-2 4 2 4h-11"/>',
+ prog:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+ done:'<path d="m5 12.5 4.5 4.5L19 7.5"/>'
 };
 const ic=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[k]}</svg>`;
 
@@ -165,7 +174,7 @@ const firebaseConfig={apiKey:"AIzaSyAwrWnn6axhld48WVI52A6_0Rf7Zi2oSjc",authDomai
 const EA_EMAILS=["davidsoniisrael@gmail.com"];
 const PRINCIPAL_EMAILS=["elomlassey@gmail.com"];
 const fbApp=initializeApp(firebaseConfig);const auth=getAuth(fbApp);const fdb=getFirestore(fbApp);
-const S={role:'ea',owner:false,user:null,denied:false,sec:{ea:'today',principal:'today'},db:null,canWrite:true,ready:false,stale:false,
+const S={role:'ea',owner:false,user:null,denied:false,sec:{ea:'today',principal:'prio'},db:null,canWrite:true,ready:false,stale:false,
   d:{decisions:[],tasks:[],reminders:[],trips:[],bulletins:[],activity:[]},armed:null};
 const NAME={ea:'David',principal:'Elom'};
 
@@ -208,21 +217,36 @@ const openT=()=>S.d.tasks.filter(x=>x.status!=='done');
 const fromBoss=()=>openT().filter(x=>x.from==='principal');
 const openR=()=>S.d.reminders.filter(x=>x.status!=='done');
 const dueR=()=>openR().filter(x=>x.due&&x.due!=='9999'&&x.due.slice(0,10)<=today());
+const PRI={high:'High',normal:'Normal',low:'Low'},RANK={high:0,normal:1,low:2};
+const pr=x=>PRI[x.priority]?x.priority:'normal';
+const byPri=(arr,key)=>[...arr].sort((a,b)=>(RANK[pr(a)]-RANK[pr(b)])||String(a[key]||'9999').localeCompare(String(b[key]||'9999')));
+const overdue=d=>!!(d&&d!=='9999'&&d.slice(0,10)<today());
+const canPri=(col,x)=>S.role==='ea'||(col==='tasks'&&x.from==='principal')||(col==='reminders'&&x.by==='principal');
+const priTag=(col,x)=>{const p=pr(x);return canPri(col,x)?`<button class="pri ${p}" data-act="pri" data-col="${col}" data-id="${esc(x.id)}" title="Tap to change priority">${PRI[p]}</button>`:`<span class="pri ${p}">${PRI[p]}</span>`};
+const priSel=(cls='')=>{const w=cls?'':' priority';return `<select name="priority" class="${cls}" aria-label="Priority"><option value="normal">Normal${w}</option><option value="high">High${w}</option><option value="low">Low${w}</option></select>`};
+const odTag=d=>overdue(d)?'<span class="chip bad">Overdue</span>':'';
 const upTrips=()=>S.d.trips.filter(x=>(x.ret||x.depart||'')>=today());
 
 const NAV={
- principal:[['today','Today','today'],['decide','Decisions','decide',()=>openD().length],['tasks','Requests','tasks',()=>fromBoss().length],['remind','Reminders','remind',()=>dueR().length],['travel','Travel','travel'],['brief','Bulletin','brief']],
+ principal:[['prio','Priorities','flag',()=>openD().length+S.d.tasks.filter(x=>x.status==='new'&&pr(x)==='high').length],['progress','In progress','prog',()=>S.d.tasks.filter(x=>x.status==='doing').length],['done','Done','done'],['remind','Reminders','remind',()=>dueR().length]],
  ea:[['today','Today','today'],['tasks','Tasks','tasks',()=>fromBoss().length],['decide','Decisions','decide',()=>openD().length],['remind','Reminders','remind'],['travel','Travel','travel'],['brief','Bulletin','brief']]
 };
 
 /* ---------- views ---------- */
 const head=(t,l)=>{const h=new Date().getHours();return `<p class="greet">${h<12?'Good morning':h<17?'Good afternoon':'Good evening'}, ${NAME[S.role]}</p><h1>${t}</h1><p class="lede">${l}</p>${S.stale?'<p class="notice">Can’t reach the latest data yet. What you see may be out of date.</p>':''}`};
 const list=(rows,e)=>`<div class="list">${rows.length?rows.join(''):`<div class="empty">${e}</div>`}</div>`;
-const row=(ti,meta,acts,body)=>`<div class="row"><div><div class="ti">${ti}</div>${meta?`<div class="meta">${meta}</div>`:''}${body?`<div class="body">${esc(body)}</div>`:''}</div><div class="ra">${acts||''}</div></div>`;
+const row=(ti,meta,acts,body,cls)=>`<div class="row ${cls||''}"><div><div class="ti">${ti}</div>${meta?`<div class="meta">${meta}</div>`:''}${body?`<div class="body">${esc(body)}</div>`:''}</div><div class="ra">${acts||''}</div></div>`;
 const btn=(label,attrs,cls='')=>`<button class="b ${cls}" ${attrs}>${label}</button>`;
 const delBtn=(n,id)=>S.armed===n+':'+id?btn('Confirm delete',`data-act="del" data-col="${n}" data-id="${esc(id)}"`,'x'):btn('Delete',`data-act="arm" data-col="${n}" data-id="${esc(id)}"`);
 const addBox=(label,inner,open)=>`<details class="add"${open?' open':''}><summary>+ ${label}</summary>${inner}</details>`;
 
+const topPri=boss=>{
+ const t=[];
+ openD().filter(x=>pr(x)==='high').forEach(x=>t.push({ti:x.title,kind:'Decision',sec:'decide',due:x.deadline,meta:x.deadline?'Needed by '+fmtDay(x.deadline):(boss?'Waiting for you':'Waiting for Elom')}));
+ (boss?fromBoss():openT()).filter(x=>pr(x)==='high').forEach(x=>t.push({ti:x.title,kind:x.from==='principal'?'Request':'Task',sec:'tasks',due:x.due,meta:(x.due?'Due '+fmtDay(x.due)+' · ':'')+(x.status==='doing'?'In progress':'Not started')}));
+ openR().filter(x=>pr(x)==='high').forEach(x=>t.push({ti:x.title,kind:'Reminder',sec:'remind',due:x.due,meta:fmtWhen(x.due)}));
+ return t.sort((a,b)=>String(a.due||'9999').localeCompare(String(b.due||'9999'))).slice(0,8);
+};
 const V={
  today(){
   const nm=localNow();
@@ -239,18 +263,46 @@ const V={
   if(nx){const m=Math.max(0,Math.round((new Date(nx.t)-new Date())/60000));nextHtml=`<div class="next"><div><div class="meta">Up next · ${esc(nx.t.slice(11,16))}</div><div class="big">${esc(nx.ti)}</div><div class="meta">${esc(nx.n)}</div></div><div class="in"><span class="meta" style="display:block;font-size:13px;font-weight:400">in</span>${m>=60?Math.floor(m/60)+'h ':''}${m%60}m</div></div>`}
   return head('Today',boss?'Everything that needs you, in one place. David handles the rest.':'Your day running Elom’s office, at a glance.')+nextHtml+
    `<div class="stats">${stats.map(([k,n,l])=>`<button class="stat" data-sec="${k}"><b>${n}</b><span>${l}</span></button>`).join('')}</div>`+
-   `<div class="sec"><span>Due today</span></div>`+list(dueR().slice(0,6).map(r=>row(esc(r.title)+(r.by==='ea'&&boss?'<span class="chip a">From David</span>':''),esc(fmtWhen(r.due)),boss?btn('Done',`data-act="rdone" data-id="${esc(r.id)}"`,'p'):'')),'Nothing due today.')+
+   `<div class="sec"><span>Top priorities</span></div>`+list(topPri(boss).map(t=>row(esc(t.ti)+'<span class="chip">'+t.kind+'</span>'+odTag(t.due),esc(t.meta),btn('Open',`data-sec="${t.sec}"`),'','is-high')),'No high-priority items. Mark anything urgent as High and it shows here.')+
+   `<div class="sec"><span>Due today</span></div>`+list(byPri(dueR(),'due').slice(0,6).map(r=>row(esc(r.title)+priTag('reminders',r)+odTag(r.due)+(r.by==='ea'&&boss?'<span class="chip a">From David</span>':''),esc(fmtWhen(r.due)),btn('Done',`data-act="rdone" data-id="${esc(r.id)}"`,'p'),'',pr(r)==='high'?'is-high':'')),'Nothing due today.')+
    (trip?`<div class="sec"><span>Next trip</span></div>`+list([row(esc(trip.dest),esc(fmtDay(trip.depart))+(trip.ret?' → '+esc(fmtDay(trip.ret)):''),'',trip.notes||'')],''):'')+
    (lb?`<div class="sec"><span>Latest bulletin · ${esc(fmtDay(lb.date))}</span><button class="b" data-sec="brief" style="min-height:30px;padding:3px 10px">Read</button></div>`+list([row(esc(lb.headline||'Daily bulletin'),'West Africa Energy & Infrastructure Bulletin')],''):'')+
    `<div class="sec"><span>Recent activity</span></div>`+list(S.d.activity.slice(0,8).map(a=>row(esc(NAME[a.who]||'Someone')+' · '+esc(a.text),esc(ago(a.at)))),'No activity yet.');
  },
+ prio(){
+  const st={new:'<span class="chip">Not started</span>',doing:'<span class="chip a">In progress</span>'};
+  const decs=byPri(openD(),'deadline');
+  const open=S.d.tasks.filter(x=>x.status==='new');
+  const grp=p=>open.filter(x=>pr(x)===p);
+  const trow=x=>row(esc(x.title)+priTag('tasks',x)+odTag(x.due),(x.from==='principal'?'Your request':'David')+(x.due?' · due '+esc(fmtDay(x.due)):'')+' · '+esc(ago(x.createdAt)),'','',pr(x)==='high'?'is-high':'');
+  const sect=(label,arr)=>arr.length?`<div class="sec"><span>${label}</span><span>${arr.length}</span></div>`+list(arr.map(trow),''):'';
+  return head('Priorities','What needs you, most important first. Send David anything below.')+
+   `<form class="ask" data-form="ask"><input name="title" required maxlength="200" autocomplete="off" aria-label="Request for David" placeholder="Ask David… e.g. Book a car for Thursday 7am">${priSel('inline-sel')}<button class="b p">Send</button></form>`+
+   (decs.length?`<div class="sec"><span>Needs your decision</span><span>${decs.length}</span></div>`+list(decs.map(d=>row(esc(d.title)+(pr(d)==='high'?'<span class="pri high">High</span>':'')+odTag(d.deadline),
+      [d.rec?'David recommends: '+esc(d.rec):'',d.cost?esc(d.cost):'',d.deadline?'needed by '+esc(fmtDay(d.deadline)):''].filter(Boolean).join(' · '),
+      btn('Approve',`data-act="dec" data-v="approved" data-id="${esc(d.id)}"`,'p')+btn('Decline',`data-act="dec" data-v="declined" data-id="${esc(d.id)}"`)+btn('Discuss',`data-act="dec" data-v="discuss" data-id="${esc(d.id)}"`),d.context||'',pr(d)==='high'?'is-high':'')),''):'')+
+   sect('High priority',grp('high'))+sect('Normal',grp('normal'))+sect('Low',grp('low'))+
+   (!decs.length&&!open.length?list([],'Nothing waiting. You’re all clear.'):'');
+ },
+ progress(){
+  const arr=byPri(S.d.tasks.filter(x=>x.status==='doing'),'createdAt');
+  return head('In progress','What David is working on for you right now.')+
+   list(arr.map(x=>row(esc(x.title)+priTag('tasks',x)+odTag(x.due),(x.from==='principal'?'Your request':'David')+' · started '+esc(ago(x.updatedAt)),'','',pr(x)==='high'?'is-high':'')),'Nothing in progress right now.');
+ },
+ done(){
+  const t=S.d.tasks.filter(x=>x.status==='done').map(x=>({ti:x.title,meta:(x.from==='principal'?'Your request':'David')+' · done '+ago(x.updatedAt),at:x.updatedAt}));
+  const dd=S.d.decisions.filter(x=>x.status!=='open').map(x=>({ti:x.title,meta:({approved:'You approved',declined:'You declined',discuss:'To discuss'}[x.status]||'')+' · '+ago(x.updatedAt),at:x.updatedAt}));
+  const r=S.d.reminders.filter(x=>x.status==='done').map(x=>({ti:x.title,meta:'Reminder · done '+ago(x.updatedAt),at:x.updatedAt}));
+  const all=[...t,...dd,...r].sort((a,b)=>String(b.at).localeCompare(String(a.at))).slice(0,40);
+  return head('Done','Everything that’s been completed or decided.')+list(all.map(x=>row(esc(x.ti)+'<span class="chip ok">Done</span>',esc(x.meta))),'Nothing completed yet.');
+ },
  decide(){
-  const boss=S.role==='principal',o=openD(),done=S.d.decisions.filter(x=>x.status!=='open').slice(0,15);
+  const boss=S.role==='principal',o=byPri(openD(),'deadline'),done=S.d.decisions.filter(x=>x.status!=='open').slice(0,15);
   const lab={approved:'<span class="chip ok">Approved</span>',declined:'<span class="chip bad">Declined</span>',discuss:'<span class="chip a">To discuss</span>',open:'<span class="chip">Awaiting Elom</span>'};
   if(boss){
    const d=o[0];
    return head('Decisions','Prepared by David. One at a time, with what you need to decide.')+
-    (d?`<div class="q"><div class="meta">${o.length} awaiting you${d.deadline?' · needed by '+esc(fmtDay(d.deadline)):''}</div><h2>${esc(d.title)}</h2>${d.context?`<div class="body" style="color:var(--mute)">${esc(d.context)}</div>`:''}
+    (d?`<div class="q"><div class="meta">${o.length} awaiting you${d.deadline?' · needed by '+esc(fmtDay(d.deadline)):''}${pr(d)==='high'?' <span class="pri high">High priority</span>':''}${odTag(d.deadline)}</div><h2>${esc(d.title)}</h2>${d.context?`<div class="body" style="color:var(--mute)">${esc(d.context)}</div>`:''}
     ${(d.rec||d.cost)?`<div class="facts">${d.rec?`<div><span>David recommends</span><b>${esc(d.rec)}</b></div>`:''}${d.cost?`<div><span>Cost / impact</span><b>${esc(d.cost)}</b></div>`:''}${d.deadline?`<div><span>Needed by</span><b>${esc(fmtDay(d.deadline))}</b></div>`:''}</div>`:'<div style="height:14px"></div>'}
     <div class="ra" style="justify-content:flex-start">${btn('Approve',`data-act="dec" data-v="approved" data-id="${esc(d.id)}"`,'p')}${btn('Decline',`data-act="dec" data-v="declined" data-id="${esc(d.id)}"`)}${btn('Discuss with David',`data-act="dec" data-v="discuss" data-id="${esc(d.id)}"`)}</div></div>`
     :`<div class="q" style="text-align:center"><h2>You’re clear.</h2><p class="meta" style="margin:0">Nothing is waiting for your decision.</p></div>`)+
@@ -263,43 +315,45 @@ const V={
     <label>Your recommendation<input name="rec" maxlength="120" placeholder="e.g. Kempinski, closer to the meeting"></label>
     <label>Cost / impact<input name="cost" maxlength="80" placeholder="e.g. $210/night"></label>
     <label>Needed by<input type="date" name="deadline"></label>
+    <label>Priority${priSel()}</label>
     <div class="acts"><button class="b p">Send to Elom</button></div></form>`)+
-   `<div class="sec"><span>Awaiting Elom</span><span>${o.length}</span></div>`+list(o.map(x=>row(esc(x.title),(x.deadline?'Needed by '+esc(fmtDay(x.deadline))+' · ':'')+'added '+esc(ago(x.createdAt)),delBtn('decisions',x.id))),'Nothing queued for Elom.')+
+   `<div class="sec"><span>Awaiting Elom</span><span>${o.length}</span></div>`+list(o.map(x=>row(esc(x.title)+priTag('decisions',x)+odTag(x.deadline),(x.deadline?'Needed by '+esc(fmtDay(x.deadline))+' · ':'')+'added '+esc(ago(x.createdAt)),delBtn('decisions',x.id),'',pr(x)==='high'?'is-high':'')),'Nothing queued for Elom.')+
    `<div class="sec"><span>Decided</span></div>`+list(done.map(x=>row(esc(x.title),lab[x.status]+' '+esc(ago(x.updatedAt)),delBtn('decisions',x.id))),'No decisions made yet.');
  },
  tasks(){
   const boss=S.role==='principal';
   const st={new:'<span class="chip">Sent</span>',doing:'<span class="chip a">In progress</span>',done:'<span class="chip ok">Done</span>'};
   if(boss){
-   const mine=S.d.tasks.filter(x=>x.from==='principal').slice(0,40);
+   const all=S.d.tasks.filter(x=>x.from==='principal');const mine=[...byPri(all.filter(x=>x.status!=='done'),'createdAt'),...all.filter(x=>x.status==='done').slice(0,15)];
    return head('Requests','Ask David for anything. You’ll see when he’s on it and when it’s done.')+
-    `<form class="ask" data-form="ask"><input name="title" required maxlength="200" autocomplete="off" aria-label="Request for David" placeholder="Ask David… e.g. Book a car for Thursday 7am"><button class="b p">Send</button></form>`+
-    list(mine.map(x=>row(esc(x.title),'Sent '+esc(ago(x.createdAt))+' · '+(st[x.status]||''))),'No requests yet. Type one above.');
+    `<form class="ask" data-form="ask"><input name="title" required maxlength="200" autocomplete="off" aria-label="Request for David" placeholder="Ask David… e.g. Book a car for Thursday 7am">${priSel('inline-sel')}<button class="b p">Send</button></form>`+
+    list(mine.map(x=>row(esc(x.title)+(x.status!=='done'?priTag('tasks',x):''),'Sent '+esc(ago(x.createdAt))+' · '+(st[x.status]||''),'','',x.status!=='done'&&pr(x)==='high'?'is-high':'')),'No requests yet. Type one above.');
   }
-  const req=S.d.tasks.filter(x=>x.from==='principal'&&x.status!=='done');
-  const own=S.d.tasks.filter(x=>x.from==='ea'&&x.status!=='done');
+  const req=byPri(S.d.tasks.filter(x=>x.from==='principal'&&x.status!=='done'),'createdAt');
+  const own=byPri(S.d.tasks.filter(x=>x.from==='ea'&&x.status!=='done'),'due');
   const done=S.d.tasks.filter(x=>x.status==='done').slice(0,15);
   const acts=x=>(x.status==='new'?btn('Start',`data-act="task" data-v="doing" data-id="${esc(x.id)}"`):'')+btn('Done',`data-act="task" data-v="done" data-id="${esc(x.id)}"`,'p');
   return head('Tasks','Elom’s requests land here the moment he sends them. Add your own tasks too.')+
-   `<div class="sec"><span>From Elom</span><span>${req.length}</span></div>`+list(req.map(x=>row(esc(x.title),'Sent '+esc(ago(x.createdAt))+' · '+(st[x.status]||''),acts(x))),'No open requests from Elom.')+
+   `<div class="sec"><span>From Elom</span><span>${req.length}</span></div>`+list(req.map(x=>row(esc(x.title)+priTag('tasks',x),'Sent '+esc(ago(x.createdAt))+' · '+(st[x.status]||''),acts(x),'',pr(x)==='high'?'is-high':'')),'No open requests from Elom.')+
    `<div class="sec"><span>My tasks</span><span>${own.length}</span></div>`+
-   `<form class="ask" data-form="own" style="margin-bottom:10px"><input name="title" required maxlength="200" autocomplete="off" aria-label="New task" placeholder="Add a task… e.g. Confirm Accra hotel"><input name="due" type="date" aria-label="Due date" style="border:0;background:none;max-width:150px;font-size:14px"><button class="b p">Add</button></form>`+
-   list(own.map(x=>row(esc(x.title),(x.due?'Due '+esc(fmtDay(x.due))+' · ':'')+(st[x.status]||''),acts(x)+delBtn('tasks',x.id))),'No tasks of your own.')+
+   `<form class="ask" data-form="own" style="margin-bottom:10px"><input name="title" required maxlength="200" autocomplete="off" aria-label="New task" placeholder="Add a task… e.g. Confirm Accra hotel"><input name="due" type="date" aria-label="Due date" style="border:0;background:none;max-width:150px;font-size:14px">${priSel('inline-sel')}<button class="b p">Add</button></form>`+
+   list(own.map(x=>row(esc(x.title)+priTag('tasks',x)+odTag(x.due),(x.due?'Due '+esc(fmtDay(x.due))+' · ':'')+(x.status==='new'?'<span class="chip">To do</span>':(st[x.status]||'')),acts(x)+delBtn('tasks',x.id),'',pr(x)==='high'?'is-high':'')),'No tasks of your own.')+
    `<div class="sec"><span>Done</span></div>`+list(done.map(x=>row(esc(x.title),(x.from==='principal'?'From Elom · ':'')+'done '+esc(ago(x.updatedAt)),delBtn('tasks',x.id))),'Nothing completed yet.');
  },
  remind(){
   const boss=S.role==='principal';
-  const r=openR();
+  const r=byPri(openR(),'due');
   const form=`<form class="form" data-form="reminder">
     <label class="full">Reminder<input name="title" required maxlength="160" placeholder="${boss?'e.g. Call the Accra team':'e.g. Passport is in the travel pouch'}"></label>
     <label>Date<input type="date" name="date" value="${today()}"></label>
     <label>Time (optional)<input type="time" name="time"></label>
-    <label class="full">Note<input name="note" maxlength="200" placeholder="Optional detail"></label>
+    <label>Note<input name="note" maxlength="200" placeholder="Optional detail"></label>
+    <label>Priority${priSel()}</label>
     <div class="acts"><button class="b p">${boss?'Add reminder':'Add for Elom'}</button></div></form>`;
   return head('Reminders',boss?'The things that matter, set by you or by David.':'Set reminders that appear on Elom’s side right away.')+
    addBox(boss?'New reminder':'New reminder for Elom',form)+
-   list(r.map(x=>row(esc(x.title)+(x.by==='ea'?'<span class="chip a">From David</span>':'<span class="chip">From Elom</span>'),esc(fmtWhen(x.due))+(x.note?' · '+esc(x.note):''),
-     btn('Done',`data-act="rdone" data-id="${esc(x.id)}"`,'p')+btn('+1 hour',`data-act="rsnooze" data-id="${esc(x.id)}"`)+(boss?'':delBtn('reminders',x.id)))),'No reminders.');
+   list(r.map(x=>row(esc(x.title)+priTag('reminders',x)+odTag(x.due)+(x.by==='ea'?'<span class="chip a">From David</span>':'<span class="chip">From Elom</span>'),esc(fmtWhen(x.due))+(x.note?' · '+esc(x.note):''),
+     btn('Done',`data-act="rdone" data-id="${esc(x.id)}"`,'p')+btn('+1 hour',`data-act="rsnooze" data-id="${esc(x.id)}"`)+(boss?'':delBtn('reminders',x.id)),'',pr(x)==='high'?'is-high':'')),'No reminders.');
  },
  travel(){
   const boss=S.role==='principal';
@@ -376,6 +430,7 @@ document.addEventListener('click',e=>{
   if(v==='approved'&&S.db)addDoc(col('tasks'),{title:'Action: '+d.title,from:'ea',status:'new',by:S.role,createdAt:iso(),updatedAt:iso(),note:'Approved by Elom'}).catch(()=>{});return}
  if(a==='task'){const t=S.d.tasks.find(x=>x.id===id);if(!t)return;upd('tasks',id,{status:b.dataset.v},(b.dataset.v==='done'?'completed: ':'started: ')+t.title,b.dataset.v==='done'?'Marked done':'Marked in progress');return}
  if(a==='rdone'){const r=S.d.reminders.find(x=>x.id===id);if(!r)return;upd('reminders',id,{status:'done'},'completed reminder: '+r.title,'Done');return}
+ if(a==='pri'){const c=b.dataset.col,x=(S.d[c]||[]).find(y=>y.id===id);if(!x||!canPri(c,x))return;const nx={high:'normal',normal:'low',low:'high'}[pr(x)];upd(c,id,{priority:nx},null,'Priority: '+PRI[nx]);return}
  if(a==='rsnooze'){const r=S.d.reminders.find(x=>x.id===id);if(!r)return;const d=new Date(Date.now()+3600000);const due=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;upd('reminders',id,{due},null,'Moved to '+due.slice(11,16));return}
  if(a==='ck'){const t=S.d.trips.find(x=>x.id===id);if(!t)return;const ck={...(t.ck||{})};ck[b.dataset.k]=!ck[b.dataset.k];upd('trips',id,{ck},null,ck[b.dataset.k]?'Confirmed':'Unticked');return}
 });
@@ -384,10 +439,10 @@ document.addEventListener('submit',async e=>{
  const f=e.target.closest('form[data-form]');if(!f)return;e.preventDefault();
  const v=Object.fromEntries(new FormData(f));for(const k in v)v[k]=String(v[k]).trim();
  const kind=f.dataset.form;let ok=false;
- if(kind==='ask'&&v.title)ok=await add('tasks',{title:v.title,from:'principal',status:'new'},'asked: '+v.title,'Sent to David');
- if(kind==='own'&&v.title)ok=await add('tasks',{title:v.title,from:'ea',status:'new',due:v.due||null},null,'Task added');
- if(kind==='decision'&&v.title)ok=await add('decisions',{title:v.title,context:v.context,rec:v.rec,cost:v.cost,deadline:v.deadline||null,status:'open'},'queued a decision: '+v.title,'Sent to Elom');
- if(kind==='reminder'&&v.title)ok=await add('reminders',{title:v.title,note:v.note,due:v.date?(v.time?v.date+'T'+v.time:v.date):'9999',status:'open'},'added a reminder: '+v.title,S.role==='ea'?'Added to Elom’s reminders':'Reminder added');
+ if(kind==='ask'&&v.title)ok=await add('tasks',{title:v.title,from:'principal',status:'new',priority:PRI[v.priority]?v.priority:'normal'},'asked: '+v.title,'Sent to David');
+ if(kind==='own'&&v.title)ok=await add('tasks',{title:v.title,from:'ea',status:'new',due:v.due||null,priority:PRI[v.priority]?v.priority:'normal'},null,'Task added');
+ if(kind==='decision'&&v.title)ok=await add('decisions',{title:v.title,context:v.context,rec:v.rec,cost:v.cost,deadline:v.deadline||null,status:'open',priority:PRI[v.priority]?v.priority:'normal'},'queued a decision: '+v.title,'Sent to Elom');
+ if(kind==='reminder'&&v.title)ok=await add('reminders',{title:v.title,note:v.note,due:v.date?(v.time?v.date+'T'+v.time:v.date):'9999',status:'open',priority:PRI[v.priority]?v.priority:'normal'},'added a reminder: '+v.title,S.role==='ea'?'Added to Elom’s reminders':'Reminder added');
  if(kind==='trip'&&v.dest&&v.depart)ok=await add('trips',{dest:v.dest,depart:v.depart,departTime:v.departTime,ret:v.ret||null,flight:v.flight,hotel:v.hotel,notes:v.notes,ck:{}},'added a trip to '+v.dest,'Trip added');
  if(kind==='bulletin'&&v.body)ok=await add('bulletins',{date:v.date||today(),headline:v.headline,body:v.body},'published the bulletin for '+fmtDay(v.date||today()),'Bulletin published');
  if(ok){document.querySelectorAll(`#main form[data-form="${kind}"]`).forEach(x=>{x.reset();const d=x.closest('details');if(d)d.open=false});render()}
