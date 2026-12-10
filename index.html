@@ -483,7 +483,7 @@ const editBox=x=>{const d=x.due&&x.due!=='9999'?x.due:'';return `<div class="edi
   <label>Status<select name="status">${opts(ST,stOf(x))}</select></label>
   <label class="full">Note<textarea name="note" maxlength="1500">${esc(x.note||'')}</textarea></label>
   ${stOf(x)==='decision'||x.rec||x.cost?`<label class="half">Recommendation<input name="rec" maxlength="120" value="${esc(x.rec||'')}"></label><label class="half">Cost / impact<input name="cost" maxlength="80" value="${esc(x.cost||'')}"></label>`:''}
-  <div class="acts">${S.role==='ea'?delBtn('tasks',x.id):''}${btn('Cancel','data-act="cancel"')}<button class="b p">Save</button></div></form></div>`};
+  <div class="acts">${canEdit()?delBtn('tasks',x.id):''}${btn('Cancel','data-act="cancel"')}<button class="b p">Save</button></div></form></div>`};
 const addForm=()=>{const boss=S.role==='principal';return `<details class="add"${S.openAdd?' open':''}><summary>+ ${boss?'Add a priority for David':'Add to the list'}</summary><form class="form" data-form="add">
   <label class="full">What needs doing<input name="title" required maxlength="200" autocomplete="off" placeholder="${boss?'e.g. Buy an AirPods case':'e.g. Confirm Accra hotel'}"></label>
   <label>Deadline<input type="date" name="date"></label>
@@ -506,7 +506,7 @@ const V={
     return `<section class="bandbox t-${t}"><div class="bandhd"><span class="pill">${TLONG[t]}</span><span class="ct">${arr.length}</span></div>
       <div class="tiles${arr.length?'':' empty-band'}" data-band="${t}">${arr.length?arr.map(x=>item(x,++n)).join(''):'Empty'}</div></section>`}).join('');
   const done=S.d.tasks.filter(x=>stOf(x)==='done').sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||''))).slice(0,40);
-  const doneBox=`<details class="done"${S.openDone?' open':''}><summary>✓ Done · ${done.length}</summary>`+list(done.map(x=>row(esc(x.title),(x.decision?esc(x.decision)+' · ':'')+'done '+esc(ago(x.updatedAt)),e?btn('Reopen',`data-act="reopen" data-id="${esc(x.id)}"`,'sm')+(S.role==='ea'?delBtn('tasks',x.id):''):'')),'Nothing completed yet.')+`</details>`;
+  const doneBox=`<details class="done"${S.openDone?' open':''}><summary>✓ Done · ${done.length}</summary>`+list(done.map(x=>row(esc(x.title),(x.decision?esc(x.decision)+' · ':'')+'done '+esc(ago(x.updatedAt)),e?btn('Reopen',`data-act="reopen" data-id="${esc(x.id)}"`,'sm')+(canEdit()?delBtn('tasks',x.id):''):'')),'Nothing completed yet.')+`</details>`;
   return head('Priorities',S.role==='viewer'?'Elom and David’s priority list, live. View only.':'One list, in the order things should be done. Hold a tile and drag it to change its place or priority.')+
    (S.role==='viewer'?`<p class="notice">View only. ${S.user?'':btn('Sign in','data-act="signin"','sm')}</p>`:'')+
    (e?`<form class="cap" data-form="cap"><div class="row2" style="flex-wrap:nowrap;align-items:flex-end"><textarea name="text" rows="1" maxlength="3000" aria-label="Add task" placeholder="Add task…" style="min-height:44px;padding:10px 0"></textarea><button class="b p">Add</button></div></form>`:'')+
@@ -515,7 +515,7 @@ const V={
  done(){
   const arr=S.d.tasks.filter(x=>stOf(x)==='done').sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||''))).slice(0,60);
   return head('Done','Completed and decided, most recent first.')+
-   list(arr.map(x=>row(esc(x.title),(x.decision?esc(x.decision)+' · ':'')+'done '+esc(ago(x.updatedAt)),canEdit()?btn('Reopen',`data-act="reopen" data-id="${esc(x.id)}"`,'sm')+(S.role==='ea'?delBtn('tasks',x.id):''):'')),'Nothing completed yet.')+
+   list(arr.map(x=>row(esc(x.title),(x.decision?esc(x.decision)+' · ':'')+'done '+esc(ago(x.updatedAt)),canEdit()?btn('Reopen',`data-act="reopen" data-id="${esc(x.id)}"`,'sm')+(canEdit()?delBtn('tasks',x.id):''):'')),'Nothing completed yet.')+
    (S.role==='ea'&&S.d.activity.length?`<div class="sec"><span>Recent activity</span></div>`+list(S.d.activity.slice(0,12).map(a=>row(esc(NAME[a.who]||'Someone')+' · '+esc(a.text),esc(ago(a.at)))),''):'');
  },
  travel(){
