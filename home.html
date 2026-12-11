@@ -338,12 +338,13 @@ function persist(){const ym=iso(TODAY).slice(0,7);const payAmt={},paidM={};S.pay
 function notify(text){addDoc(collection(fdb,'alerts'),{text,by:ME,at:Date.now(),to:OTHER}).catch(console.error)}
 let subs=[];
 async function seed(D){const b=writeBatch(fdb);
- b.set(ST,{checks:{},janvier:{},ren:D.ren||{},people:D.people||[],payAmt:{},paid:{},by:ME,at:Date.now()});
+ const people=(D.people||[]).map(p=>Array.isArray(p)?{n:p[0],r:p[1],c:p[2]}:p);
+ b.set(ST,{checks:{},janvier:{},ren:D.ren||{},people,payAmt:{},paid:{},by:ME,at:Date.now()});
  (D.light||[]).forEach(r=>b.set(doc(collection(fdb,'light')),{...r,by:'import',at:Date.now()}));
  (D.fuel||[]).forEach(r=>b.set(doc(collection(fdb,'fuel')),{...r,by:'import',at:Date.now()}));
  await b.commit();toast('Your history is loaded')}
 function setup(){$('app').innerHTML=`<header class="top"><div class="mark"><i></i><span>Command</span></div><nav class="nav"><a href="./">Priorities</a></nav></header><main class="main" style="max-width:520px;text-align:center;padding-top:80px"><h1>Set up Home</h1>${ROLE==='ea'?`<p class="meta">One time only. Choose the setup file Claude sent you (Home_setup.json). It loads your fuel, light, papers and staff list into your private database.</p><label class="b p" style="display:inline-flex;align-items:center;margin-top:14px;cursor:pointer">Choose setup file<input type="file" id="sf" accept=".json,application/json" hidden></label>`:'<p class="meta">Davidson is setting this up. Check back shortly.</p>'}</main>`;
- const f=$('sf');if(f)f.onchange=async()=>{try{const D=JSON.parse(await f.files[0].text());if(!D.light||!D.fuel)throw 0;$('app').querySelector('main').innerHTML='<h1>Loading…</h1>';await seed(D)}catch(e){console.error(e);toast('That isn’t the setup file. Try again.')}}}
+ const f=$('sf');if(f)f.onchange=async()=>{try{const D=JSON.parse(await f.files[0].text());if(!D.light||!D.fuel)throw 0;$('app').querySelector('main').innerHTML='<h1>Loading…</h1>';await seed(D)}catch(e){console.error(e);setup();toast(e===0?'That isn’t the setup file. Try again.':'Could not save: '+(e&&e.message||e).toString().slice(0,90))}}}
 function redraw(){if(S.needSetup)return;const ae=document.activeElement;if(ae&&(ae.id==='li'||ae.id==='dn'||(ae.dataset&&ae.dataset.amt!==undefined)))return;const y=scrollY;render();scrollTo(0,y)}
 function start(){subs.forEach(u=>u());subs=[];
  subs.push(onSnapshot(collection(fdb,'light'),q=>{S.light=q.docs.map(d=>({id:d.id,...d.data()}));S.loaded.light=1;calcRate();redraw()},e=>{console.error(e);gate('Can’t open Home. Check the database rules allow your account.')}));
@@ -355,7 +356,7 @@ function start(){subs.forEach(u=>u());subs=[];
   S.checks={...Object.fromEntries(Object.entries(v.checks||{}).map(([k,c])=>[k,{...c,tick:[...(c.tick||[])]}])),...drafts};
   S.janvier={...(v.janvier||{})};
   S.ren=Object.entries(v.ren||{}).map(([id,x])=>({id,...x,k:KW[id]||new RegExp(String(x.n||id).toLowerCase().replace(/[^a-z ]/g,'').trim().split(/\s+/)[0]||'zzz')}));
-  S.pay=(v.people||[]).map(([n,r,c])=>({n,r,c,amt:(v.payAmt||{})[n]||'',paid:paidM[n]||null}));
+  S.pay=(v.people||[]).map(p=>Array.isArray(p)?{n:p[0],r:p[1],c:p[2]}:p).map(({n,r,c})=>({n,r,c,amt:(v.payAmt||{})[n]||'',paid:paidM[n]||null}));
   S.loaded.state=1;redraw()},console.error));}
 onAuthStateChanged(auth,u=>{const em=(u&&u.email||'').toLowerCase();
  ROLE=EA_EMAILS.includes(em)?'ea':PRINCIPAL_EMAILS.includes(em)?'principal':null;
