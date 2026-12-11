@@ -162,6 +162,7 @@ details.add>summary::-webkit-details-marker{display:none}
 .main{margin:0 auto;max-width:880px;padding-bottom:80px!important}
 .xtra{display:flex;gap:4px}
 .xtra button{font-size:13.5px;font-weight:500;color:var(--mute);padding:6px 10px;border-radius:7px;min-height:34px}
+.xtra a.hl{font-size:13.5px;font-weight:500;color:var(--mute);padding:6px 10px;border-radius:7px;min-height:34px;text-decoration:none;display:inline-flex;align-items:center}.xtra a.hl:hover{color:var(--ink)}
 .xtra button[aria-current=page]{color:var(--ink);background:var(--hov)}
 @media(max-width:560px){.xtra button{padding:6px 7px;font-size:13px}}
 /* bands: the priority difference, obvious at a glance */
@@ -560,7 +561,7 @@ function render(){
  if(S.user===undefined){$('main').innerHTML='<p class="meta">Loading…</p>';return}
  if(S.denied){$('side').innerHTML='';$('tabs').innerHTML='';$('main').innerHTML='<h1>Can’t open this list</h1><p class="lede">The list isn’t shared for viewing yet, or this account has no access.</p>'+btn('Sign in with Google','data-act="signin"','p');return}
  if(r!=='ea'&&S.sec!=='prio')S.sec='prio';
- $('xtra').innerHTML=r==='ea'?[['prio','Priorities'],['travel','Travel'],['brief','Bulletin']].map(([k,l])=>`<button type="button" data-sec="${k}"${k===S.sec?' aria-current="page"':''}>${l}</button>`).join(''):'';
+ $('xtra').innerHTML=r==='ea'?[['prio','Priorities'],['home','Home'],['travel','Travel'],['brief','Bulletin']].map(([k,l])=>k==='home'?`<a href="home.html" class="hl">${l}</a>`:`<button type="button" data-sec="${k}"${k===S.sec?' aria-current="page"':''}>${l}</button>`).join(''):r==='principal'?`<button type="button" aria-current="page">Priorities</button><a href="home.html" class="hl">Home</a>`:'';
  $('side').innerHTML='';$('tabs').innerHTML='';
  if(S.drag){S.dirty=true;return}
  if(!S.ready){$('main').innerHTML='<p class="meta">Loading the priority list…</p>';return}
