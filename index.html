@@ -209,6 +209,25 @@ body.dragging,body.dragging *{cursor:grabbing!important}
 details.done{margin-top:22px}
 details.done>summary{cursor:pointer;font-size:14px;font-weight:600;color:var(--mute);list-style:none;padding:8px 2px}
 details.done>summary::-webkit-details-marker{display:none}
+
+/* v3: three clearly different priority levels */
+.t-high{--c:#d93636}.t-normal{--c:#d98a1c}.t-low{--c:light-dark(#8b8b94,#6b6b76)}
+.bandbox.t-high{background:color-mix(in srgb,var(--c) 10%,var(--bg));border:1.5px solid color-mix(in srgb,var(--c) 55%,var(--line));box-shadow:0 12px 32px -22px color-mix(in srgb,var(--c) 70%,transparent)}
+.bandbox.t-normal{background:color-mix(in srgb,var(--c) 7%,var(--bg));border:1px solid color-mix(in srgb,var(--c) 35%,var(--line))}
+.bandbox.t-low{background:var(--bg);border:1px dashed var(--line)}
+.t-high .bandhd .pill{font-size:13.5px;padding:5px 14px}
+.t-normal .bandhd .pill{background:var(--c)}
+.bandbox.t-low .bandhd .pill{background:transparent;color:var(--mute);border:1px solid color-mix(in srgb,var(--mute) 50%,var(--line))}
+.bandhd .hint{font-weight:600;color:var(--c)}
+.t-low .bandhd .hint{color:var(--mute);font-weight:500}
+.bandbox.t-high .tile{border-left:6px solid var(--c);padding:15px 14px}
+.t-high .tile .ti{font-size:17px;font-weight:650}
+.bandbox.t-normal .tile{border-left:4px solid var(--c)}
+.t-normal .tile .num{background:var(--c)}
+.bandbox.t-low .tile{background:transparent;box-shadow:none;padding:9px 12px;border-left:3px solid var(--c)}
+.bandbox.t-low .tile .num{width:26px;height:26px;font-size:12.5px;background:transparent;color:var(--mute);border:1px solid var(--line)}
+.t-low .tile .ti{font-size:14.5px}
+@media(max-width:560px){.bandhd .hint{display:inline}}
 </style>
 
 <header class="top">
@@ -316,6 +335,7 @@ async function migrate(){
 const TIERS=['high','normal','low'];
 const TL={high:'Top',normal:'Medium',low:'Low'};
 const TLONG={high:'Top priority',normal:'Medium priority',low:'Low priority'};
+const THINT={high:'Do now',normal:'Next up',low:'Later'};
 const pr=x=>TL[x.priority]?x.priority:'normal';
 const ST={new:'Not started',doing:'In progress',waiting:'Waiting',decision:'Needs Elom',done:'Done'};
 const stOf=x=>ST[x.status]?x.status:'new';
@@ -356,7 +376,7 @@ function toBand(id,t,where){
 
 /* ---------- smart "Add task" reader ----------
    Splits typed text into tasks, reads dates and times, and suggests a priority:
-   urgent words or due within 2 days → Top; within 14 days → Medium; later → Low; no date → Medium. */
+   every new task goes to the top of Top priority, unless the text says "medium priority" or "no rush". */
 const MON=['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
 const WDN=['sun','mon','tue','wed','thu','fri','sat'];
 const midnight=()=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate())};
@@ -396,10 +416,9 @@ function readTasks(text){
     let title=raw.replace(/^(and|so|also|then|plus)[,\s]+/i,'').replace(/[.\s]+$/,'');title=(title[0]||'').toUpperCase()+title.slice(1);
     const d=ds[0]?ymd(ds[0]):'',due=d?(tm?d+'T'+tm:d):null;
     let note='';if(ds.length>1&&ymd(ds[ds.length-1])!==d)note='Runs '+fmtDay(d)+' → '+fmtDay(ymd(ds[ds.length-1]));
-    let t='normal';
-    if(/\b(urgent|asap|immediately|right away|critical|important|top priority)\b/i.test(raw))t='high';
-    else if(/\b(no rush|whenever|sometime|low priority|when you can)\b/i.test(raw))t='low';
-    else if(due){const ms=dueAt({due})-Date.now();t=ms<=2*864e5?'high':ms<=14*864e5?'normal':'low'}
+    let t='high';
+    if(/\b(no rush|whenever|sometime|low priority|when you can)\b/i.test(raw))t='low';
+    else if(/\b(medium priority|normal priority|this month|next month)\b/i.test(raw))t='normal';
     return{title:title.slice(0,200),due,note,priority:t};
   });
 }
@@ -410,7 +429,7 @@ async function addSmart(text){
   items.forEach(it=>{
     const ref=doc(col('tasks'));const x={id:ref.id,...it,status:'new',from,by:S.role,createdAt:iso(),updatedAt:iso(),_ref:ref};
     const mi=TIERS.indexOf(it.priority);let k=0;
-    seq.forEach((sq,q)=>{const ti=TIERS.indexOf(sq.t);if(ti<mi||(ti===mi&&(!x.due||dk(sq.x)<=dk(x))))k=q+1});
+    seq.forEach((sq,q)=>{if(TIERS.indexOf(sq.t)<mi)k=q+1});
     seq.splice(k,0,{x,t:it.priority});fresh.push(x);
   });
   const cnt={high:0,normal:0,low:0};
@@ -489,7 +508,7 @@ const addForm=()=>{const boss=S.role==='principal';return `<details class="add"$
   <label class="full">What needs doing<input name="title" required maxlength="200" autocomplete="off" placeholder="${boss?'e.g. Buy an AirPods case':'e.g. Confirm Accra hotel'}"></label>
   <label>Deadline<input type="date" name="date"></label>
   <label>Time (optional)<input type="time" name="time"></label>
-  <label>Priority<select name="priority">${opts(TLONG,'normal')}</select></label>
+  <label>Priority<select name="priority">${opts(TLONG,'high')}</select></label>
   ${boss?'':`<label>Status<select name="status">${opts(ST,'new')}</select></label>`}
   <label class="full">Note (optional)<input name="note" maxlength="500" placeholder="Any detail that helps"></label>
   <div class="acts"><button class="b p">${boss?'Send to David':'Add'}</button></div></form></details>`};
@@ -504,7 +523,7 @@ const V={
   const nudgeBox=ng.length?`<div class="nudges"><div class="ah">🔔 Reminders for you · ${ng.length}</div>`+ng.map(x=>`<div class="ng"><div><div class="ti">${esc(x.title)}</div><div class="meta">From ${esc(NAME[x.nudge.by])} · ${esc(ago(x.nudge.at))}</div></div>${btn('Got it',`data-act="seen" data-id="${esc(x.id)}"`,'sm')}</div>`).join('')+`</div>`:'';
   let n=0;
   const bands=TIERS.map(t=>{const arr=all.filter(x=>pr(x)===t);
-    return `<section class="bandbox t-${t}"><div class="bandhd"><span class="pill">${TLONG[t]}</span><span class="ct">${arr.length}</span></div>
+    return `<section class="bandbox t-${t}"><div class="bandhd"><span class="pill">${TLONG[t]}</span><span class="ct">${arr.length}</span><span class="hint">${THINT[t]}</span></div>
       <div class="tiles${arr.length?'':' empty-band'}" data-band="${t}">${arr.length?arr.map(x=>item(x,++n)).join(''):'Empty'}</div></section>`}).join('');
   const done=S.d.tasks.filter(x=>stOf(x)==='done').sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||''))).slice(0,40);
   const doneBox=`<details class="done"${S.openDone?' open':''}><summary>✓ Done · ${done.length}</summary>`+list(done.map(x=>row(esc(x.title),(x.decision?esc(x.decision)+' · ':'')+'done '+esc(ago(x.updatedAt)),e?btn('Reopen',`data-act="reopen" data-id="${esc(x.id)}"`,'sm')+(canEdit()?delBtn('tasks',x.id):''):'')),'Nothing completed yet.')+`</details>`;
@@ -675,8 +694,8 @@ document.addEventListener('submit',async e=>{
  const kind=f.dataset.form;let ok=false;
  const due=v.date?(v.time?v.date+'T'+v.time:v.date):null;
  if(kind==='cap'&&v.text){f.querySelector('button.b.p').disabled=true;ok=await addSmart(v.text);f.querySelector('button.b.p').disabled=false}
- if(kind==='add'&&v.title){const t=TL[v.priority]?v.priority:'normal';const max=Math.max(-10,...openItems().filter(x=>pr(x)===t).map(rk).filter(n=>n<1e15));
-  ok=await add('tasks',{title:v.title,note:v.note||'',due,priority:t,rank:max+10,status:ST[v.status]?v.status:'new',from:S.role==='principal'?'principal':'ea'},(S.role==='principal'?'asked: ':'added: ')+v.title,S.role==='principal'?'Sent to David':'Added to '+TL[t]);
+ if(kind==='add'&&v.title){const t=TL[v.priority]?v.priority:'high';const min=Math.min(10,...openItems().filter(x=>pr(x)===t).map(rk).filter(n=>n<1e15));
+  ok=await add('tasks',{title:v.title,note:v.note||'',due,priority:t,rank:min-10,status:ST[v.status]?v.status:'new',from:S.role==='principal'?'principal':'ea'},(S.role==='principal'?'asked: ':'added: ')+v.title,S.role==='principal'?'Sent to David':'Added to '+TL[t]);
   if(ok)S.openAdd=false}
  if(kind==='edit'&&v.title){const x=S.d.tasks.find(y=>y.id===f.dataset.id);if(!x)return;const o={title:v.title,due,note:v.note||'',status:ST[v.status]?v.status:'new'};if('rec' in v){o.rec=v.rec;o.cost=v.cost}
   const t=TL[v.priority]?v.priority:'normal';if(t!==pr(x)){o.priority=t;o.rank=Math.max(-10,...openItems().filter(y=>pr(y)===t).map(rk).filter(n=>n<1e15))+10}
